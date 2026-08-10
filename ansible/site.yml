@@ -1,0 +1,77 @@
+---
+- name: Provisionar Projeto Korp
+  hosts: local
+  become: true
+
+  tasks:
+
+    - name: Verificar Docker instalado
+      command: docker --version
+      register: docker_version
+      changed_when: false
+
+    - name: Exibir versão do Docker
+      debug:
+        msg: "{{ docker_version.stdout }}"
+
+    - name: Verificar Docker funcionando
+      command: docker info
+      register: docker_info
+      changed_when: false
+
+    - name: Criar diretório principal
+      file:
+        path: /opt/projeto-korp
+        state: directory
+        mode: "0755"
+
+    - name: Criar diretórios do projeto
+      file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - /opt/projeto-korp/app
+        - /opt/projeto-korp/nginx
+        - /opt/projeto-korp/prometheus
+        - /opt/projeto-korp/grafana
+        - /opt/projeto-korp/grafana/provisioning
+        - /opt/projeto-korp/grafana/provisioning/datasources
+
+    - name: Copiar aplicação Go
+      copy:
+        src: ../app/
+        dest: /opt/projeto-korp/app/
+
+    - name: Copiar Docker Compose
+      copy:
+        src: ../compose.yml
+        dest: /opt/projeto-korp/compose.yml
+
+    - name: Copiar configuração NGINX
+      copy:
+        src: ../nginx/nginx.conf
+        dest: /opt/projeto-korp/nginx/nginx.conf
+
+    - name: Copiar configuração Prometheus
+      copy:
+        src: ../prometheus/prometheus.yml
+        dest: /opt/projeto-korp/prometheus/prometheus.yml
+
+    - name: Copiar configuração Grafana
+      copy:
+        src: ../grafana/provisioning/
+        dest: /opt/projeto-korp/grafana/provisioning/
+
+    - name: Criar rede Docker
+      community.docker.docker_network:
+        name: korp-network
+        state: present
+
+    - name: Build e subir ambiente
+      community.docker.docker_compose_v2:
+        project_src: /opt/projeto-korp
+        files:
+          - compose.yml
+        state: present
+        build: always
